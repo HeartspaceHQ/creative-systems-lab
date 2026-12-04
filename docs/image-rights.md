@@ -64,7 +64,8 @@ music are covered by the MIT licence, and no reuse rights are granted.
 The CSL Studio screenshots in `docs/img/` (`studio-brief.jpg`, `studio-fonts.jpg`,
 `studio-images.jpg`, `studio-keys.jpg`, `studio-design.jpg`, `studio-deliver.jpg`) and the delivered
 example `studio-output-portrait.jpg` show photographs generated locally with FLUX.2 Klein 4B for a
-made-up brand, Aster Lane. They fall under the terms of the FLUX.2 klein example images below.
+made-up brand, Aster Lane. The demo page shows `studio-images.jpg` (cropped), `studio-design.jpg` and
+`studio-deliver.jpg`. They fall under the terms of the FLUX.2 klein example images below.
 
 ## The FLUX.2 klein example images
 

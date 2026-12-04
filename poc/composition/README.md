@@ -181,9 +181,12 @@ instead.
 
 ### The technical section
 
-When the campaign names an explainer (`"explainer": "design/explainer.json"`), the page ends with a
-section for a technical reader: the problem, what a model made, what is code, one scene in every
-medium, and how the result is checked. The prose is data; every fact under it (model, licence,
+When the campaign names an explainer (`"explainer": "design/explainer.json"`), the film is followed
+by a presentation of the experiment: the exported files (copied beside the page after their hashes
+are matched with the render report; a file over the host's 25 MiB limit is named, not published),
+studio screenshots from `docs/img/` (written as WebP in two widths), a link to the code,
+how it works, image generation, design, a scrubber, performance and quality assurance, with the
+technical records folded in `<details>`. The prose is data; every fact under it (model, licence,
 approval, recipe and image hashes, output hashes, check counts) is read at export time from the
 asset manifests and the render report, so the page cannot state more than the render did.
 A scrubber builds a second, small instance of the same scene module and seeks it to the chosen

@@ -1,55 +1,128 @@
 {
-  "$comment": "The technical section after the campaign on the web page. Prose only; every number, hash and name on the page is read from the render report and the asset manifests at export time.",
-  "heading": "How this page was made",
-  "intro": "This is a work sample of Creative Systems Lab. The film above is not a video: it is a scene drawn in the browser, from the same source that rendered the stills, the print PDF, the MP4 and the GIF.",
+  "$comment": "The presentation of the experiment after the campaign on the web page. Prose only; numbers, hashes and names are read from the render report and the asset manifests at export time. {photographs}, {fps} and {seconds} are filled in by the build.",
+  "heading": "One design, multiple formats",
+  "byline": "An experiment by Creative Systems Lab.",
+  "repository": "https://github.com/HeartspaceHQ/creative-systems-lab",
+  "intro": [
+    "What if we could produce an entire visual campaign from a single codebase?",
+    "The animation above runs directly in your browser. The same code is used to produce images, print material, videos and GIFs in different formats."
+  ],
   "sections": [
     {
-      "id": "problem",
-      "heading": "The problem",
+      "id": "files",
+      "heading": "Exported files",
+      "body": [],
+      "show": "files",
+      "after": [
+        "The print PDF has not been tested with a printer."
+      ]
+    },
+    {
+      "id": "studio",
+      "heading": "The studio",
       "body": [
-        "A campaign is one idea delivered in many media: a scrolling page, social stills, a printed sheet, a film. Each is usually redrawn by hand, and the versions drift apart. Generated images add a second problem: they arrive without a record of how they were made or who decided they could be used."
+        "CSL Studio is the interface to the same rendering engine. It runs locally on your own computer. This page is not the studio, and there is no hosted version.",
+        "The screenshots show a separate test project for the same invented tea brand, with photographs generated locally with FLUX.2 Klein 4B. The approvals in it are test approvals, made while trying out the studio. They are not a review of real images."
+      ],
+      "show": "studio",
+      "shots": [
+        {
+          "file": "studio-images.jpg",
+          "crop": 1200,
+          "alt": "CSL Studio, Images: a list with five alternatives to review and one approved, beside a large photograph of a glass cup of tea on a wooden table, made by FLUX.2 Klein 4B.",
+          "caption": "Generated alternatives are measured against the brand palette and reviewed before use."
+        },
+        {
+          "file": "studio-design.jpg",
+          "alt": "CSL Studio, Design: format buttons, a preview of the tea layout with the headline Slow mornings, warm hands, and controls for image, crop, layout and label.",
+          "caption": "Copy and layout are edited in the studio and rendered from code."
+        },
+        {
+          "file": "studio-deliver.jpg",
+          "alt": "CSL Studio, Deliver: chosen sizes and a film beside the delivered files, two PNG images and one MP4, and a line saying that all automatic checks passed.",
+          "caption": "One delivery produces the selected formats and runs the checks."
+        }
+      ]
+    },
+    {
+      "id": "how",
+      "heading": "How it works",
+      "body": [],
+      "steps": [
+        "Define the creative brief.",
+        "Generate image alternatives.",
+        "Evaluate the images.",
+        "Select and approve images for use.",
+        "Build the layout and animation in code.",
+        "Export to different media and formats."
       ]
     },
     {
       "id": "generated",
-      "heading": "What a model made",
+      "heading": "Image generation",
       "body": [
-        "Only the photograph. It was generated in a recorded run and approved by a person before the engine was allowed to place it. The engine refuses an image whose bytes differ from its manifest, or whose approval does not cover the medium."
+        "The {photographs} photographs in this experiment were generated using AI and reviewed by a human before use.",
+        "We keep a record of the model, generation settings, image files and approvals. The rendering engine verifies that the correct images are used and that their intended use has been approved."
       ],
-      "facts": "asset"
+      "details": {
+        "summary": "Image records: model, hashes, licence and approval",
+        "facts": "asset"
+      }
     },
     {
       "id": "code",
-      "heading": "What is code",
+      "heading": "Design and animation",
       "body": [
-        "Everything else: the type, the layout for each screen shape, the light through the window, the scrim behind the words, the grain and the timing. It is SVG, HTML and CSS, and its colours and type come from design tokens, not from the image."
+        "Typography, layout, lighting effects, colours and animation are built in code using SVG, HTML, CSS and TypeScript.",
+        "Shared design tokens keep the visual identity consistent across formats, while the layout adapts to different dimensions."
       ],
-      "facts": "layer"
+      "details": {
+        "summary": "Colour and type tokens",
+        "facts": "layer"
+      }
     },
     {
       "id": "media",
-      "heading": "One scene, every medium",
+      "heading": "Interactive preview and exports",
       "body": [
-        "The scene is a pure function of time. A renderer calls seek(t) thirty times per second and encodes the frames; a print export calls it once at the end; this page calls it from your scroll position. Drag the control to draw the same scene at any moment of the film."
+        "The animation can be rendered at any point in its timeline. This allows us to use the same code for interactive websites, static images, print and video.",
+        "Move the slider to explore the animation, or view the exported files above."
       ],
-      "facts": "outputs",
-      "demo": true
+      "show": "demo",
+      "details": {
+        "summary": "Rendering and file hashes",
+        "body": [
+          "A function, seek(t), draws the animation at time t. The video export calls it {fps} times per second over {seconds} seconds and encodes the frames as MP4; the GIF is made from the MP4. The print PDF shows the final frame. On this page a short opening plays by itself, then your scroll position sets t."
+        ],
+        "facts": "outputs"
+      }
     },
     {
-      "id": "cost",
-      "heading": "What the page costs",
+      "id": "performance",
+      "heading": "Performance",
       "body": [
-        "The scene is lighter than the film it replaces, but not faster to show. On a slowed phone it sends fewer bytes than the MP4, while it starts later: the page needs its fonts, its script and a photograph before it can draw, and a video needs only its first frame. The numbers below are the last measurement of this page, on a Mac slowed to a phone's network and CPU, not on a phone."
+        "Rendering animations directly in the browser offers an alternative to embedding video.",
+        "We’re exploring how the two approaches compare in terms of loading times, file sizes and rendering performance."
       ],
-      "facts": "perf"
+      "show": "perf"
     },
     {
-      "id": "trust",
-      "heading": "Reproducible, traceable, approved",
+      "id": "quality",
+      "heading": "Quality assurance",
       "body": [
-        "Every render measures its own output: contrast of each line against the pixels behind it, text inside the safe area, fonts embedded in the PDF, and the same bytes from two fresh pages. Technical checks support a design; they do not approve it. That judgement stays with a person, and the report says so."
+        "Each full render is automatically checked for contrast, text placement, font handling and reproducibility. The encoded MP4 and GIF files are not inspected separately, and reproducibility is tested on one still format."
       ],
-      "facts": "checks"
+      "show": "status",
+      "after": [
+        "The technical checks help identify problems before the final design review."
+      ],
+      "details": {
+        "summary": "Check results",
+        "body": [
+          "Reproducibility compares two fresh renders of the same still, at the end and at 2.5 seconds. The PDF is not byte-for-byte reproducible, because the browser writes the creation time into it; its fonts are checked instead."
+        ],
+        "facts": "checks"
+      }
     }
   ]
 }

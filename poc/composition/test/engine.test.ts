@@ -129,10 +129,15 @@ void describe("explainerHtml", () => {
   const html = explainerHtml({
     explainer: {
       heading: "How <this> was made",
-      intro: "Intro",
+      byline: "Byline",
+      repository: "https://example.org/code",
+      intro: ["Intro"],
       sections: [
-        { id: "generated", heading: "Model", body: ["Only the photograph."], facts: "asset" },
-        { id: "trust", heading: "Checks", body: ["Measured."], facts: "checks", demo: true },
+        { id: "files", heading: "Files", body: [], show: "files" },
+        { id: "studio", heading: "Studio", body: [], show: "studio" },
+        { id: "generated", heading: "Model", body: ["The {photographs} photograph."], details: { summary: "Record", facts: "asset" } },
+        { id: "trust", heading: "Checks", body: ["Measured."], show: "status", details: { summary: "Results", facts: "checks" } },
+        { id: "media", heading: "Preview", body: [], show: "demo" },
       ],
     },
     assets: [asset({ approved_by: "a reviewer, 2026-11-22: \"fine\"", approved_for: ["render", "web"] })],
@@ -141,8 +146,14 @@ void describe("explainerHtml", () => {
     report: {
       checks: { feed: [{ name: "fits", passed: true }, { name: "legible", passed: false }], reproducibility: [{ name: "same bytes twice", passed: true }] },
       outputs: { "feed.png": "abcdef0123456789abcdef" },
+      rhetoric: { criteria: [{ judgement: "pending human review" }] },
     },
     lengthS: 10,
+    shots: [{ small: { href: "studio/a-800.webp", width: 800 }, full: { href: "studio/a-1600.webp", width: 1600 }, height: 1000, alt: "The studio.", caption: "Edited <here>." }],
+    formats: [{ name: "feed", width: 1080, height: 1350, preview: "files/a-preview.webp", alt: "A cup.", files: [
+      { kind: "MP4", href: "files/a-feed.mp4", bytes: 3_600_000, published: true },
+      { kind: "PDF", href: "files/a-feed.pdf", bytes: 30_900_000, published: false },
+    ] }],
   });
 
   void it("escapes prose and manifest text", () => {
@@ -152,9 +163,35 @@ void describe("explainerHtml", () => {
   });
 
   void it("states the render's own counts, failures included", () => {
-    assert.match(html, /2 of 3 passed/);
+    assert.match(html, /Technical checks passed: <b>2\/3<\/b>/);
+    assert.match(html, /Reproducible rendering: <b>verified<\/b>/);
+    assert.match(html, /Visual design review: <b>pending<\/b>/);
     assert.match(html, /same bytes twice: yes/);
     assert.match(html, /render, web/);
+  });
+
+  void it("counts the photographs from the build and folds the records away", () => {
+    assert.match(html, /The one photograph\./);
+    assert.match(html, /<details>\n<summary>Record<\/summary>/);
+    assert.doesNotMatch(html, /<details open/);
+  });
+
+  void it("links the published files and only names one the host cannot take", () => {
+    assert.match(html, /href="files\/a-feed\.mp4" download/);
+    assert.match(html, /30\.9 MB<\/span>: too large for this host/);
+    assert.doesNotMatch(html, /href="files\/a-feed\.pdf"/);
+  });
+
+  void it("shows each studio screenshot lazily, with its text and a way to the full size", () => {
+    assert.match(html, /<a href="studio\/a-1600\.webp"><img [^>]*alt="The studio\." loading="lazy"/);
+    assert.match(html, /studio\/a-800\.webp 800w/);
+    assert.match(html, /<figcaption>Edited &lt;here&gt;\.<\/figcaption>/);
+  });
+
+  void it("links the code after the introduction and at the end", () => {
+    assert.equal(html.match(/<a href="https:\/\/example\.org\/code">View the code on GitHub<\/a>/g)?.length, 2);
+    assert.match(html, /<\/div>\n<p class="repo">/);
+    assert.match(html, /<footer><p class="repo">/);
   });
 
   void it("gives the scrubber a label, the film's length, and hides its copy from assistive tech", () => {
@@ -166,13 +203,13 @@ void describe("explainerHtml", () => {
   void it("states the measured trade-off against the MP4, and says so when nothing was measured", () => {
     const row = (ready: number, bytes: number) => ({ ready, bytes, cpuBusy: 0.09, heap: 1_500_000, lateFrames: 0 });
     const withPerf = (perf?: Parameters<typeof explainerHtml>[0]["perf"]): string => explainerHtml({
-      explainer: { heading: "H", intro: "I", sections: [{ id: "cost", heading: "Cost", body: ["Measured."], facts: "perf" }] },
-      assets: [], layer, tokens, report: { checks: {}, outputs: {} }, lengthS: 10, ...(perf === undefined ? {} : { perf }),
+      explainer: { heading: "H", byline: "B", intro: ["I"], sections: [{ id: "cost", heading: "Cost", body: ["Measured."], show: "perf" }] },
+      assets: [], layer, tokens, report: { checks: {}, outputs: {} }, lengthS: 10, formats: [], ...(perf === undefined ? {} : { perf }),
     });
     const measured = withPerf({ measured: "2026-11-22T17:32:28Z", host: "a slowed Mac", results: { phone: { "scene (web export)": row(2600, 265_000), "MP4 page": row(1400, 572_000) } } });
     assert.match(measured, /46 % of the MP4's bytes; scene drawn 1\.2 s after the MP4's first frame/);
     assert.match(measured, /scene drawn after 2\.6 s/);
-    assert.match(withPerf(), /not for this export/);
+    assert.match(withPerf(), /Performance has not yet been measured for this version\./);
   });
 });
 

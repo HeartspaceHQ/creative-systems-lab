@@ -1,4 +1,4 @@
-/* The technical section after the film. Colours are the layer's own, set as custom properties by the page. */
+/* The presentation of the experiment after the film. Colours are the layer's own, set as custom properties by the page. */
 .explainer {
   box-sizing: border-box;
   max-width: 46rem;
@@ -9,14 +9,43 @@
 }
 .explainer h2, .explainer h3 { font-family: "Playfair Display", Georgia, serif; font-weight: 500; line-height: 1.15; margin: 0; }
 .explainer h2 { font-size: clamp(2rem, 6vw, 3.2rem); }
+.explainer .byline { color: var(--quiet); }
+.intro { margin-top: 2rem; }
 .explainer h3 { font-size: 1.5rem; margin-top: 3.5rem; }
 .explainer p { margin: 1rem 0 0; }
-.explainer .lede { font-size: 1.2rem; color: var(--text); }
+.intro p:first-child { font: 500 clamp(1.35rem, 4vw, 1.75rem)/1.35 "Playfair Display", Georgia, serif; }
 .explainer code { font: 0.9em/1.4 ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; }
-.flow { list-style: none; counter-reset: step; margin: 3rem 0 0; padding: 0; display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); }
-.flow li { counter-increment: step; border-top: 1px solid var(--line); padding-top: 0.6rem; font-size: 0.9rem; color: var(--quiet); }
+.flow { list-style: none; counter-reset: step; margin: 1.5rem 0 0; padding: 0; display: grid; gap: 1rem 0.75rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); }
+.flow li { counter-increment: step; border-top: 1px solid var(--line); padding-top: 0.6rem; font-size: 0.95rem; }
 .flow li::before { content: counter(step, decimal-leading-zero); display: block; font-size: 0.75rem; letter-spacing: 0.08em; color: var(--accent); }
-.flow b { display: block; color: var(--text); font-weight: 600; }
+/* The rendered files: upright formats share a row at one height, the wide one has its own. */
+.gallery { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 2rem 1rem; margin-top: 1.5rem; }
+.format { flex: var(--aspect) 1 0; min-width: 0; margin: 0; }
+.format.wide { flex-basis: 100%; }
+.frame { background: color-mix(in srgb, var(--line) 8%, transparent); }
+.frame img, .frame video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.format figcaption { margin-top: 0.6rem; font-size: 0.9rem; }
+.size { color: var(--quiet); font-variant-numeric: tabular-nums; }
+.play { display: block; min-height: 2.75rem; margin-top: 0.5rem; padding: 0.4rem 1rem; font: inherit; color: var(--text); background: none; border: 1px solid var(--line); border-radius: 2px; cursor: pointer; }
+.play[hidden] { display: none; }
+.files { list-style: none; margin: 0.25rem 0 0; padding: 0; }
+.files li { border-top: 1px solid color-mix(in srgb, var(--line) 25%, transparent); }
+.files a, .unpublished { display: block; padding: 0.55rem 0; color: var(--text); overflow-wrap: anywhere; }
+.files a { text-underline-offset: 0.2em; text-decoration-color: var(--accent); }
+.repo a { display: inline-block; padding: 0.6rem 0; color: var(--text); text-underline-offset: 0.2em; text-decoration-color: var(--accent); }
+.explainer footer { margin-top: 4rem; border-top: 1px solid color-mix(in srgb, var(--line) 25%, transparent); }
+.shots figure { margin: 2rem 0 0; }
+.shots a { display: block; }
+.shots img { display: block; width: 100%; height: auto; }
+.shots figcaption { margin-top: 0.6rem; font-size: 0.9rem; color: var(--quiet); }
+.status { list-style: none; margin: 1.5rem 0 0; padding: 0; }
+.status li { border-top: 1px solid color-mix(in srgb, var(--line) 25%, transparent); padding: 0.5rem 0; }
+.status b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.explainer details { margin-top: 1.5rem; border-block: 1px solid color-mix(in srgb, var(--line) 25%, transparent); font-size: 0.95rem; }
+.explainer summary { min-height: 2.75rem; box-sizing: border-box; padding: 0.65rem 0; cursor: pointer; color: var(--quiet); }
+.explainer summary::marker { color: var(--accent); }
+.explainer details[open] { padding-bottom: 1rem; }
+.explainer :is(summary, a, button, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .facts { margin: 1.5rem 0 0; display: grid; gap: 0.35rem 1.5rem; font-size: 0.9rem; }
 .facts + .facts { margin-top: 2rem; }
 .facts div { display: grid; grid-template-columns: minmax(7rem, 11rem) 1fr; gap: 1rem; border-top: 1px solid color-mix(in srgb, var(--line) 25%, transparent); padding-top: 0.35rem; }

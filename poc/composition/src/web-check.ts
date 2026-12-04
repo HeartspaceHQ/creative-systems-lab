@@ -13,13 +13,13 @@
  *     sees when something fails: no JavaScript, no fonts, no photograph, no scene module.
  * Every page load also asserts that the page asks nothing of any host but its own.
  */
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "@playwright/test";
 import { renderChecks, stageChecks, type Check } from "./checks.ts";
 import { legibilityOverTime, openScene, stageTexts, still } from "./inspect.ts";
 import { shapeOf } from "./shape.ts";
-import { loadSource, pickVariant, resolveVariant, PROJECT, sceneData, sceneModule } from "./source.ts";
+import { loadSource, pickVariant, resolveVariant, sha256, PROJECT, sceneData, sceneModule } from "./source.ts";
 import { serveDirectory } from "./static-server.ts";
 import type { Measurement, WebScene } from "./types.ts";
 
@@ -165,7 +165,7 @@ function layoutMatches(name: string, render: Measurement, web: Measurement): Che
 }
 
 /** The technical section on a 360 px phone, and its scrubber at the start and end of the film. */
-async function explainerChecks(browser: Browser, url: string, lengthS: number): Promise<Check[]> {
+async function explainerChecks(browser: Browser, url: string, lengthS: number, outputs: Readonly<Record<string, string>>): Promise<Check[]> {
   const page = await openWeb(browser, url, 360, 640);
   await page.locator(".demo-stage").scrollIntoViewIfNeeded();
   const built = await page.waitForSelector(".demo-stage .scene", { timeout: 10_000 }).then(() => true, () => false);
@@ -178,6 +178,43 @@ async function explainerChecks(browser: Browser, url: string, lengthS: number): 
   };
   const atStart = await lineOffset(0);
   const atEnd = await lineOffset(lengthS);
+  const links = await page.evaluate(() => [...document.querySelectorAll<HTMLAnchorElement>(".files a")].map((a) => a.getAttribute("href") ?? ""));
+  const wrong: string[] = [];
+  for (const href of links) {
+    const response = await page.request.get(new URL(href, url).href);
+    if (!response.ok() || sha256(await response.body()) !== outputs[href.replace("files/", "")]) wrong.push(href);
+  }
+  const previews = await page.evaluate(async () => {
+    const images = [...document.querySelectorAll<HTMLImageElement>(".gallery img")];
+    await Promise.all(images.map(async (img) => { img.loading = "eager"; await img.decode().catch(() => undefined); }));
+    return { count: images.length, broken: images.filter((img) => img.naturalWidth === 0).length };
+  });
+  const play = page.locator("button.play").first();
+  let played = (await page.locator("button.play").count()) === 0;
+  if (!played) {
+    await play.click();
+    played = await page.waitForSelector(".gallery video[src^='blob:']", { timeout: 20_000 }).then(() => true, () => false);
+  }
+  const shots = await page.evaluate(async () => {
+    const images = [...document.querySelectorAll<HTMLImageElement>(".shots img")];
+    const lazy = images.every((img) => img.loading === "lazy" && img.alt.length > 0);
+    await Promise.all(images.map(async (img) => { img.loading = "eager"; await img.decode().catch(() => undefined); }));
+    return {
+      count: images.length,
+      lazy,
+      broken: images.filter((img) => img.naturalWidth === 0).length,
+      full: images.map((img) => img.closest("a")?.getAttribute("href") ?? ""),
+    };
+  });
+  const missing: string[] = [];
+  for (const href of shots.full) if (href === "" || !(await page.request.get(new URL(href, url).href)).ok()) missing.push(href);
+  const repository = await page.evaluate(() => ({
+    afterIntro: document.querySelector<HTMLAnchorElement>(".explainer .intro + .repo a")?.href ?? "",
+    footer: document.querySelector<HTMLAnchorElement>(".explainer footer .repo a")?.href ?? "",
+  }));
+  const closed = await page.evaluate(() => document.querySelectorAll(".explainer details[open]").length);
+  // The records are measured as a reader sees them: unfolded.
+  await page.evaluate(() => { for (const d of document.querySelectorAll("details")) d.open = true; });
   const facts = await page.evaluate(() => ({
     h2: document.querySelector(".explainer h2")?.textContent ?? "",
     rows: document.querySelectorAll(".explainer .facts dd").length,
@@ -187,6 +224,11 @@ async function explainerChecks(browser: Browser, url: string, lengthS: number): 
   }));
   await page.close();
   return [
+    { name: "exported files: every link serves the bytes the render reported", passed: links.length > 0 && wrong.length === 0, detail: wrong.join(", ") || `${String(links.length)} files` },
+    { name: "exported files: every preview draws, video plays on request", passed: previews.count > 0 && previews.broken === 0 && played, detail: `${String(previews.count)} previews, ${String(previews.broken)} broken, video ${played ? "loaded" : "did not load"}` },
+    { name: "studio screenshots draw on a phone, load lazily and open at full size", passed: shots.count > 0 && shots.lazy && shots.broken === 0 && missing.length === 0, detail: `${String(shots.count)} screenshots, ${String(shots.broken)} broken, ${String(missing.length)} without a full-size file` },
+    { name: "code repository linked after the introduction and in the footer", passed: repository.afterIntro.startsWith("https://") && repository.footer === repository.afterIntro, detail: repository.afterIntro || "no link" },
+    { name: "technical records start folded", passed: closed === 0, detail: `${String(closed)} open` },
     { name: "technical section present with facts from the render", passed: facts.h2.length > 0 && facts.rows > 10, detail: `"${facts.h2}", ${String(facts.rows)} facts` },
     { name: "technical section fits a 360 px phone", passed: facts.overflow <= 0 && facts.smallest >= 13, detail: `${String(facts.overflow)} px wider than the screen, smallest text ${String(facts.smallest)} px` },
     { name: "scrubber draws the same scene at the chosen moment", passed: built && atStart > 0.5 && Math.abs(atEnd) < 0.01 && facts.stage === 1, detail: `headline line ${(atStart * 100).toFixed(0)} % below at 0 s, ${(atEnd * 100).toFixed(1)} % at ${String(lengthS)} s` },
@@ -428,7 +470,10 @@ async function main(campaignPath: string, variantId: string | undefined): Promis
 
     // 4. The technical section: there, readable on a small phone, true to the render, and the scrubber
     // draws the same scene at the moment asked for.
-    if (campaign.explainer !== undefined) log("explainer", await explainerChecks(browser, served.url, lengthS));
+    if (campaign.explainer !== undefined) {
+      const rendered = JSON.parse(await readFile(join(PROJECT, "out", campaign.id, "report.json"), "utf8")) as { readonly outputs: Record<string, string> };
+      log("explainer", await explainerChecks(browser, served.url, lengthS, rendered.outputs));
+    }
 
     // 4b. When something fails, the visitor still gets the message.
     const headlineShown = (page: Page): Promise<string[]> => page.evaluate(() => [...document.querySelectorAll("h1")].filter((h) => h.closest("[aria-hidden=true]") === null).map((h) => h.textContent));

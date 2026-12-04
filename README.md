@@ -6,7 +6,7 @@ One campaign idea carried through several media by code, starting from a generat
 origin and approval are on record.
 
 **Live demo:** <https://csl-winter-morning.tech-a57.workers.dev>. It works on desktop and phone, and
-a technical section at the end explains how the page was made.
+the section after the film shows the exported files, the local studio and how the files were made.
 
 ## The film
 
@@ -42,8 +42,9 @@ recording is an [MP4 of 9 seconds](docs/img/scroll-recording.mp4).*
 
 ## How the page was made
 
-After the film, the page explains itself: the steps from brief to delivery, the recorded
-provenance of each photograph, the design tokens, and what the page costs to load.
+After the film, the page shows the exported files, screenshots of the local studio, the steps from brief to delivery and the
+check results. The records of each photograph, the design tokens and the file hashes unfold on
+request.
 
 ![The technical section of the demo page](docs/img/technical-section.jpg)
 
