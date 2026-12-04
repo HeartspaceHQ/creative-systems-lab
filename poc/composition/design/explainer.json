@@ -22,7 +22,7 @@
       "heading": "The studio",
       "body": [
         "CSL Studio is the interface to the same rendering engine. It runs locally on your own computer. This page is not the studio, and there is no hosted version.",
-        "The screenshots show a separate test project for the same invented tea brand, with photographs generated locally with FLUX.2 Klein 4B."
+        "The screenshots show a separate test project for the same invented tea brand, with photographs generated locally with FLUX.2 Klein 4B. The approvals in it are test approvals, made while trying out the studio. They are not a review of real images."
       ],
       "show": "studio",
       "shots": [

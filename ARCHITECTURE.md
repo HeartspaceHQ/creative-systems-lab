@@ -89,7 +89,7 @@ identical to the base campaign's still.
 | Copy, variants, formats, film and print pairs, criteria | `design/<campaign>.json` | `render.ts`, `web-export.ts` |
 | Composition (`zoom`, `night`, `headline`) | campaign or variant | `cinema.ts` |
 | Image, focus, light position, approval, directed formats | `assets/<name>.json` | source checks, scenes |
-| Technical section prose | `design/explainer.json` | `web-page.ts` |
+| Presentation after the film: prose, studio screenshots, code link | `design/explainer.json` | `web-export.ts`, `web-page.ts` |
 
 **Checks, in tiers.** Source checks run before anything is drawn and stop the render on failure:
 token contrast pairs, campaign references, asset hash, approval for the medium, and formats each
