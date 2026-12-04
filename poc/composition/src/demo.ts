@@ -9,7 +9,41 @@ import { shapeOf } from "./shape.ts";
 import type { SceneData } from "./types.ts";
 import { chooseImage, element, readScene } from "./web.ts";
 
+/**
+ * "Play video" puts an exported MP4 in place of its still. The file is fetched whole and played from
+ * memory, so players that ask for byte ranges work on a host that does not answer them. Without
+ * JavaScript the buttons stay hidden and the download links remain.
+ */
+function startPlayers(): void {
+  for (const button of document.querySelectorAll<HTMLButtonElement>("button.play")) {
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      const frame = button.closest("figure")?.querySelector(".frame");
+      const source = button.dataset["video"];
+      if (!(frame instanceof HTMLElement) || source === undefined) return;
+      button.disabled = true;
+      button.textContent = "Loading video";
+      const load = async (): Promise<void> => {
+        const response = await fetch(source);
+        if (!response.ok) throw new Error(`${source}: ${String(response.status)}`);
+        const video = document.createElement("video");
+        Object.assign(video, { controls: true, muted: true, playsInline: true, autoplay: true, loop: !matchMedia("(prefers-reduced-motion: reduce)").matches });
+        video.src = URL.createObjectURL(await response.blob());
+        video.setAttribute("aria-label", frame.querySelector("img")?.alt ?? "Exported video");
+        frame.replaceChildren(video);
+        video.focus();
+        button.remove();
+      };
+      load().catch((error: unknown) => {
+        button.textContent = "Video could not be loaded";
+        console.error(error);
+      });
+    });
+  }
+}
+
 export function startDemo(build: Build): void {
+  startPlayers();
   const found = document.querySelector(".demo-stage");
   // A page exported without the technical section has nothing to scrub.
   if (!(found instanceof HTMLElement)) return;

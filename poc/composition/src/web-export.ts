@@ -7,7 +7,8 @@
  * and art-directed photographs as the renderer, with the web runtime (src/web.ts) driving t. Modules
  * are shipped as the TypeScript sources with types stripped: no bundler, no framework. Photographs
  * are verified by hash, then encoded as WebP in three widths. The renderer's end-state stills become
- * the poster for visitors without JavaScript. Run the renderer first.
+ * the poster for visitors without JavaScript. A campaign with an explainer also gets the rendered
+ * files themselves, each verified against the render report. Run the renderer first.
  */
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
@@ -16,8 +17,8 @@ import { SHAPES, shapeMedia, shapeOf, type Shape } from "./shape.ts";
 import { brotli } from "./static-server.ts";
 import { maxZoom } from "./cinema.ts";
 import { approvalProblem, FFMPEG, loadSource, readJson, pickVariant, resolveVariant, ENGINE, PROJECT, located, run, sceneModule, sha256, sourceHash } from "./source.ts";
-import type { AssetManifest, WebArt, WebScene } from "./types.ts";
-import { escapeHtml, explainerHtml, type Explainer, type PerfFacts, type RenderFacts } from "./web-page.ts";
+import type { AssetManifest, Campaign, Format, WebArt, WebScene } from "./types.ts";
+import { escapeHtml, explainerHtml, type Explainer, type ExplainerShot, type OutputFile, type OutputFormat, type PerfFacts, type RenderFacts, type Shot } from "./web-page.ts";
 
 /** Scroll distance per second of film. Within 150 to 340 px, the pace that reads as calm, on every screen. */
 const PX_PER_SECOND = 240;
@@ -26,6 +27,10 @@ const INTRO_S = 1.6;
 /** Source widths as fractions of the photograph's own width. */
 const WIDTHS = [0.5, 0.75, 1];
 const WEBP_QUALITY = "82";
+/** The largest file the share host accepts as a static asset (Cloudflare Workers: 25 MiB). */
+const HOST_FILE_LIMIT = 25 * 1024 * 1024;
+/** Previews of the rendered files are at most this wide. */
+const PREVIEW_WIDTH = 960;
 
 
 /** Width and height from a PNG's header. */
@@ -34,8 +39,19 @@ function pngSize(bytes: Buffer): { w: number; h: number } {
   return { w: bytes.readUInt32BE(16), h: bytes.readUInt32BE(20) };
 }
 
-async function webp(input: string, output: string, width: number): Promise<void> {
-  await run(FFMPEG, ["-loglevel", "error", "-y", "-i", input, "-vf", `scale=${String(width)}:-2:flags=lanczos`,
+/** Width and height from a JPEG's first frame header. */
+function jpegSize(bytes: Buffer): { w: number; h: number } {
+  if (bytes.readUInt16BE(0) !== 0xffd8) throw new Error("not a JPEG");
+  for (let at = 2; at + 9 < bytes.length; at += 2 + bytes.readUInt16BE(at + 2)) {
+    const marker = bytes.readUInt8(at + 1);
+    if (marker >= 0xc0 && marker <= 0xc3) return { h: bytes.readUInt16BE(at + 5), w: bytes.readUInt16BE(at + 7) };
+  }
+  throw new Error("a JPEG without a frame header");
+}
+
+async function webp(input: string, output: string, width: number, crop?: number): Promise<void> {
+  const cut = crop === undefined ? "" : `crop=${String(crop)}:ih:0:0,`;
+  await run(FFMPEG, ["-loglevel", "error", "-y", "-i", input, "-vf", `${cut}scale=${String(width)}:-2:flags=lanczos`,
     "-c:v", "libwebp", "-quality", WEBP_QUALITY, "-compression_level", "6", "-map_metadata", "-1", output]);
 }
 
@@ -54,6 +70,63 @@ async function shipModules(entries: readonly string[], outDir: string): Promise<
     await writeFile(join(outDir, "src", `${name}.js`), rewritten);
   }
   return shipped;
+}
+
+/** Width and height from a GIF's header. */
+const gifSize = (bytes: Buffer): string => `${String(bytes.readUInt16LE(6))} × ${String(bytes.readUInt16LE(8))}`;
+
+/**
+ * The files of the last render, per format of the exported variant, copied beside the page. Only the
+ * very bytes the render reported: a file that has changed since stops the export.
+ */
+async function shipOutputs(campaign: Campaign, variantId: string, report: RenderReport, renderDir: string, outDir: string, altFor: (format: Format) => string): Promise<OutputFormat[]> {
+  await mkdir(join(outDir, "files"), { recursive: true });
+  const formats: OutputFormat[] = [];
+  for (const [formatName, format] of Object.entries(campaign.formats)) {
+    const stem = `${variantId}-${formatName}`;
+    const files: OutputFile[] = [];
+    let preview = "";
+    for (const ext of ["png", "mp4", "gif", "pdf"]) {
+      const name = `${stem}.${ext}`;
+      const reported = report.outputs[name];
+      if (reported === undefined) continue;
+      const bytes = await readFile(join(renderDir, name));
+      if (sha256(bytes) !== reported) throw new Error(`${name} is not the file the last render reported`);
+      const published = bytes.length <= HOST_FILE_LIMIT;
+      if (published) await writeFile(join(outDir, "files", name), bytes);
+      if (ext === "png") {
+        preview = `files/${stem}-preview.webp`;
+        await webp(join(renderDir, name), join(outDir, preview), Math.min(PREVIEW_WIDTH, pngSize(bytes).w));
+      }
+      files.push({ kind: ext.toUpperCase(), href: `files/${name}`, bytes: bytes.length, published, ...(ext === "gif" ? { size: gifSize(bytes) } : {}) });
+    }
+    if (preview !== "") formats.push({ name: formatName, width: format.width, height: format.height, preview, alt: altFor(format), files });
+  }
+  return formats;
+}
+
+/** Where the studio screenshots are kept, shared with the README. */
+const SHOT_DIR = join(ENGINE, "..", "..", "docs", "img");
+/** Width of the narrow copy of a screenshot, for small screens. */
+const SHOT_SMALL_WIDTH = 800;
+
+/** The studio screenshots the explainer names, written as WebP in two widths. */
+async function shipShots(shots: readonly ExplainerShot[], outDir: string): Promise<Shot[]> {
+  if (shots.length > 0) await mkdir(join(outDir, "studio"), { recursive: true });
+  return Promise.all(shots.map(async (shot) => {
+    // A plain name, never a path: the screenshots are the repository's own, in docs/img.
+    if (!/^[\w-]+\.jpg$/.test(shot.file)) throw new Error(`a screenshot is a .jpg named in docs/img: ${shot.file}`);
+    const input = join(SHOT_DIR, shot.file);
+    const stem = basename(shot.file, ".jpg");
+    const size = jpegSize(await readFile(input));
+    const width = Math.min(size.w, shot.crop ?? size.w);
+    const copy = async (w: number): Promise<{ href: string; width: number }> => {
+      const href = `studio/${stem}-${String(w)}.webp`;
+      await webp(input, join(outDir, href), w, shot.crop);
+      return { href, width: w };
+    };
+    return { small: await copy(Math.min(SHOT_SMALL_WIDTH, width)), full: await copy(width), height: size.h, alt: shot.alt, caption: shot.caption };
+  }));
 }
 
 interface RenderReport extends RenderFacts {
@@ -162,6 +235,11 @@ async function main(campaignPath: string, variantId: string | undefined): Promis
   const fonts = ["PlayfairDisplay-latin-var.woff2", "DMSans-latin-var.woff2", "OFL-PlayfairDisplay.txt", "OFL-DMSans.txt"];
   await Promise.all(fonts.map(async (f) => copyFile(await located(`fonts/${f}`), join(out, "fonts", f))));
 
+  const formats = explainer === undefined ? [] : await shipOutputs(campaign, variant.id, report, join(PROJECT, "out", campaign.id), out,
+    (format) => `${assetFor(variant, format).alt ?? "The photograph."} Headline: ${copy.headline.join(" ")}`);
+
+  const shots = await shipShots(explainer?.sections.flatMap((s) => s.shots ?? []) ?? [], out);
+
   const data: WebScene = {
     scene: { lengthS, tokens, layer, copy, brand: campaign.brand, composition },
     art,
@@ -212,7 +290,7 @@ ${fallback}
 </div></template>
 </div>
 </section>
-${explainer === undefined ? "" : explainerHtml({ explainer, assets: [...new Set([...byShape.values()].map((v) => v.asset))], layer, tokens, report, lengthS, ...(perf === undefined ? {} : { perf }) })}
+${explainer === undefined ? "" : explainerHtml({ explainer, assets: [...new Set([...byShape.values()].map((v) => v.asset))], layer, tokens, report, lengthS, formats, shots, ...(perf === undefined ? {} : { perf }) })}
 </main>
 <script type="application/json" id="scene-data">${JSON.stringify(data).replaceAll("<", "\\u003c")}</script>
 <script type="module">

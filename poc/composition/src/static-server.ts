@@ -20,6 +20,7 @@ const TYPES: Readonly<Record<string, string>> = {
   ".png": "image/png",
   ".gif": "image/gif",
   ".mp4": "video/mp4",
+  ".pdf": "application/pdf",
   ".txt": "text/plain; charset=utf-8",
 };
 

@@ -66,6 +66,11 @@ const design = {
 };
 const asset = { path: "assets/a7f3.png", sha256: sha256(image), approved_by: "Test", approved_for: ["render"] };
 
+/** The bundled fonts as the studio server sends them: the catalog with a URL for each file. */
+const fonts = (JSON.parse(await readFile(join(ENGINE, "fonts/catalog.json"), "utf8")) as { fonts: Record<string, unknown>[] }).fonts.map((f) => ({
+  family: f["family"], url: `fonts/${String(f["file"])}`, weights: f["weights"], display: f["display"], body: f["body"], label: f["label"],
+}));
+
 const folders: string[] = [];
 const folder = async (): Promise<string> => {
   const dir = await mkdtemp(join(tmpdir(), "csl-studio-"));
@@ -89,7 +94,7 @@ void describe("studio-render", () => {
     const dir = await folder();
     await mkdir(join(dir, "assets"));
     await writeFile(join(dir, "assets/a7f3.png"), image);
-    await writeFile(join(dir, "source.json"), JSON.stringify({ brand, design, asset, formats: ["linkedin-portrait", "linkedin-landscape"], extras: [] }));
+    await writeFile(join(dir, "source.json"), JSON.stringify({ brand, design, asset, formats: ["linkedin-portrait", "linkedin-landscape"], extras: [], fonts }));
 
     assert.deepEqual(await render(dir), { code: 0, stderr: "" });
     const report = JSON.parse(await readFile(join(dir, "out/studio/report.json"), "utf8")) as { checks: Record<string, { name: string; passed: boolean; detail: string }[]> };
@@ -105,7 +110,7 @@ void describe("studio-render", () => {
     const dir = await folder();
     await mkdir(join(dir, "assets"));
     await writeFile(join(dir, "assets/a7f3.png"), gradientPng(200, 150));
-    await writeFile(join(dir, "source.json"), JSON.stringify({ brand, design, asset, formats: ["story"], extras: [] }));
+    await writeFile(join(dir, "source.json"), JSON.stringify({ brand, design, asset, formats: ["story"], extras: [], fonts }));
     const result = await render(dir);
     assert.equal(result.code, 2);
     assert.match(result.stderr, /studio-render: .*does not match the approved one/);
@@ -115,7 +120,7 @@ void describe("studio-render", () => {
     const dir = await folder();
     await mkdir(join(dir, "assets"));
     await writeFile(join(dir, "assets/a7f3.png"), image);
-    await writeFile(join(dir, "source.json"), JSON.stringify({ brand, design: { ...design, zoom: 9 }, asset, formats: ["story"], extras: [] }));
+    await writeFile(join(dir, "source.json"), JSON.stringify({ brand, design: { ...design, zoom: 9 }, asset, formats: ["story"], extras: [], fonts }));
     const result = await render(dir);
     assert.equal(result.code, 2);
     assert.match(result.stderr, /^studio-render: zoom: Use a number from 0.5 to 2\.$/m);
@@ -158,7 +163,7 @@ void describe("the preview page", () => {
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(`${served.url}studio.html`);
       const scene = (layout: string, format: string, extra: object = {}): object => ({
-        type: "scene", brand, design: { ...design, layout }, imageUrl: "photo.png", format, ...extra,
+        type: "scene", brand, design: { ...design, layout }, fonts, imageUrl: "photo.png", format, ...extra,
       });
 
       assert.deepEqual(summary(await ask(page, scene("editorial", "linkedin-portrait"))), { type: "ready", overflow: [] });
@@ -202,7 +207,7 @@ void describe("the preview inside an iframe", () => {
     await writeFile(join(dir, "host.html"), host("studio.html"));
     await writeFile(join(other, "host.html"), host(`${studio.url}studio.html`));
     const browser = await chromium.launch();
-    const message = { type: "scene", brand, design, imageUrl: "photo.png", format: "story" };
+    const message = { type: "scene", brand, design, fonts, imageUrl: "photo.png", format: "story" };
     /** Everything the iframe says to its parent in the seconds after the message. */
     const heard = (page: Page, target: string): Promise<Reply[]> => page.evaluate(async ([m, to]) => {
       const replies: Reply[] = [];
